@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Junta as licenças das bibliotecas que vão dentro do duck-sheets.
+"""Junta as licenças das bibliotecas que vão dentro do duck-sheets e do duck-mcp.
 
     python scripts/licenses.py SAIDA.txt ALVO [ALVO...]
 
@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# O que vai nos pacotes.
+PROGRAMS = ("duck-sheets", "duck-mcp")
 NAMES = re.compile(r"^(licen[sc]e|copying|notice|unlicense|copyright)", re.I)
 
 
@@ -22,11 +24,10 @@ def metadata(target):
 
 
 def used(meta):
-    """Os pacotes que o duck-sheets usa, com as dependências delas."""
+    """Os pacotes que os programas usam, com as dependências delas."""
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
     packages = {p["id"]: p for p in meta["packages"]}
-    start = next(i for i, p in packages.items() if p["name"] == "duck-sheets")
-    seen, queue = set(), [start]
+    seen, queue = set(), [i for i, p in packages.items() if p["name"] in PROGRAMS]
     while queue:
         i = queue.pop()
         if i in seen:

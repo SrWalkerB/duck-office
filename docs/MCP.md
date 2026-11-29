@@ -10,35 +10,98 @@ Os arquivos ficam no seu computador e nada é enviado a outro lugar além do que
 
 ## Instalar
 
-Compile o servidor:
+O `duck-mcp` vai junto em todos os pacotes do Duck Sheets ([docs/INSTALAR.md](INSTALAR.md)) e se atualiza com ele. Não abre janela: quem o liga é o Claude. Depois de instalar o Duck Sheets, aponte o Claude para ele:
 
-```
-cargo build --release -p duck-mcp
-```
+| Pacote | Onde fica o `duck-mcp` |
+|---|---|
+| Windows, instalador (só para você) | `%LOCALAPPDATA%\Programs\Duck Sheets\duck-mcp.exe` |
+| Windows, instalador (todos os usuários) | `C:\Program Files\Duck Sheets\duck-mcp.exe` |
+| Windows, portátil | `duck-mcp.exe`, ao lado do `duck-sheets.exe` |
+| macOS | `/Applications/Duck Sheets.app/Contents/MacOS/duck-mcp` |
+| Linux, `.deb` e `.rpm` | `/usr/bin/duck-mcp` |
+| Linux, `.tar.gz` | `duck-mcp`, ao lado do `duck-sheets` |
+| Linux, AppImage | o próprio AppImage, com a opção `--mcp` |
 
-O executável fica em `target/release/duck-mcp` (`duck-mcp.exe` no Windows).
+Para conferir, `duck-mcp --version` mostra a versão.
 
 ### Claude Code
 
+Com `--scope user`, ele fica disponível em todos os projetos.
+
+Windows (PowerShell):
+
+```powershell
+claude mcp add --scope user duck-sheets -- "$env:LOCALAPPDATA\Programs\Duck Sheets\duck-mcp.exe"
 ```
-claude mcp add duck-sheets -- C:\caminho\para\duck-mcp.exe
+
+macOS:
+
+```sh
+claude mcp add --scope user duck-sheets -- "/Applications/Duck Sheets.app/Contents/MacOS/duck-mcp"
 ```
+
+Linux, com o `.deb` ou o `.rpm`:
+
+```sh
+claude mcp add --scope user duck-sheets -- duck-mcp
+```
+
+Com o AppImage, troque `duck-mcp` pelo caminho do AppImage seguido de `--mcp`.
 
 ### Claude Desktop
 
-Em **Configurações → Desenvolvedor → Editar configuração**, acrescente ao `claude_desktop_config.json`:
+Em **Configurações → Desenvolvedor → Editar configuração**, acrescente ao `claude_desktop_config.json` o caminho completo. O arquivo não entende `%LOCALAPPDATA%`, e no Windows as barras vão dobradas.
+
+Windows (troque `SEU-USUARIO` pelo nome da sua pasta em `C:\Users`):
 
 ```json
 {
   "mcpServers": {
     "duck-sheets": {
-      "command": "C:\\caminho\\para\\duck-mcp.exe"
+      "command": "C:\\Users\\SEU-USUARIO\\AppData\\Local\\Programs\\Duck Sheets\\duck-mcp.exe"
     }
   }
 }
 ```
 
+macOS:
+
+```json
+{
+  "mcpServers": {
+    "duck-sheets": {
+      "command": "/Applications/Duck Sheets.app/Contents/MacOS/duck-mcp"
+    }
+  }
+}
+```
+
+Com o AppImage: `"command": "/caminho/para/duck-sheets-...-linux-x64.AppImage", "args": ["--mcp"]`.
+
 Reinicie o Claude Desktop. As ferramentas aparecem como **duck-sheets**.
+
+### Atualizações e avisos do sistema
+
+- Quando o Duck Sheets se atualiza, o `duck-mcp` vem junto. O Claude segue com a versão que já estava aberta até ser reiniciado (no Claude Code, `/mcp` reconecta). No Windows, a cópia que estava em uso é renomeada para `duck-mcp-….antigo` e apagada na atualização seguinte.
+- No macOS, abra o Duck Sheets uma vez antes e libere-o em **Ajustes do Sistema › Privacidade e Segurança** ([docs/INSTALAR.md](INSTALAR.md)). Se o Claude ainda disser que o `duck-mcp` foi bloqueado, rode `xattr -dr com.apple.quarantine "/Applications/Duck Sheets.app"` no Terminal.
+
+### Compilar do código
+
+```
+cargo build --release -p duck-mcp
+```
+
+O executável fica em `target/release/duck-mcp` (`duck-mcp.exe` no Windows); use esse caminho nos comandos acima.
+
+### Por que não uma extensão `.mcpb` do Claude Desktop
+
+Uma extensão `.mcpb` instalaria com um clique, mas por enquanto não é publicada:
+
+- **Ficaria velha.** A extensão leva a sua própria cópia do `duck-mcp`, que o Claude Desktop desempacota na pasta dele, fora da atualização assinada do Duck Sheets: o programa se atualizaria e o servidor do Claude não, até a pessoa baixar outra extensão.
+- **Só serve ao Claude Desktop.** O Claude Code e os outros clientes MCP precisam do caminho de qualquer jeito; o executável instalado atende a todos.
+- **Mais um pacote por versão, sem assinatura.** Seria um `.mcpb` com os binários dos três sistemas (ou um por sistema) a mais na release, e sem a assinatura paga da Microsoft e da Apple o Claude Desktop avisaria que não conhece o autor.
+
+Vale rever quando a extensão puder entrar no diretório de extensões do Claude Desktop, que cuida das atualizações, ou quando os pacotes forem assinados.
 
 ## Ferramentas
 

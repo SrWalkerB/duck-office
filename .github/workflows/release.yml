@@ -1,6 +1,7 @@
 name: Release
 
-# Uma etiqueta `v*` (ex.: v1.0.0) compila o Duck Sheets nos três sistemas, monta
+# Uma etiqueta `v*` (ex.: v1.0.0) compila o Duck Sheets (e o servidor MCP, duck-mcp,
+# que vai junto em todos os pacotes) nos três sistemas, monta
 # os instaladores (scripts/package.sh), instala cada um numa máquina limpa e
 # publica a release e o manifesto assinado que faz os programas se atualizarem.
 # Com um sufixo (ex.: v1.0.0-beta.1), como pré-lançamento.
@@ -116,9 +117,9 @@ jobs:
           # Na etiqueta não há chave de ensaio: vale a do repositório.
           [[ -n "$DUCK_UPDATE_PUBKEY" ]] || unset DUCK_UPDATE_PUBKEY
           if [[ "$RUNNER_OS" == macOS ]]; then
-            cargo build --release --locked -p duck-sheets --target aarch64-apple-darwin --target x86_64-apple-darwin
+            cargo build --release --locked -p duck-sheets -p duck-mcp --target aarch64-apple-darwin --target x86_64-apple-darwin
           else
-            cargo build --release --locked -p duck-sheets
+            cargo build --release --locked -p duck-sheets -p duck-mcp
           fi
 
       - name: Ferramentas (Linux)

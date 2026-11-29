@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Empacota o duck-sheets já compilado em release para o sistema atual, em dist/:
+# Empacota o duck-sheets e o duck-mcp (servidor MCP, docs/MCP.md) já compilados
+# em release para o sistema atual, em dist/:
 #   Windows: instalador (.exe) e versão portátil (.zip)
 #   Linux:   .AppImage, .deb, .rpm e .tar.gz
 #   macOS:   .dmg com o Duck Sheets.app (Apple Silicon e Intel; assinatura ad-hoc)
 #            e o .zip que o programa baixa para se atualizar
 #
-# Antes: cargo build --release --locked -p duck-sheets
+# Antes: cargo build --release --locked -p duck-sheets -p duck-mcp
 # (no macOS, para os dois alvos: aarch64-apple-darwin e x86_64-apple-darwin).
 # Precisa de: Python 3; Inno Setup 6.6+ (Windows); dmgbuild (macOS);
 # dpkg-deb, rpmbuild e strip (Linux).
@@ -29,15 +30,16 @@ cp LICENSE dist/stage/
 
 case "$OS" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT)
-    EXE="$T/release/duck-sheets.exe"
     # O runtime do C vai dentro do .exe (.cargo/config.toml): sem isso ele não
     # abre num Windows sem o "Visual C++ Redistributable".
-    if grep -qai 'vcruntime140' "$EXE"; then
-      echo "o .exe depende do VCRUNTIME140.dll: compile sem RUSTFLAGS" >&2
-      exit 1
-    fi
+    for EXE in "$T/release/duck-sheets.exe" "$T/release/duck-mcp.exe"; do
+      if grep -qai 'vcruntime140' "$EXE"; then
+        echo "$EXE depende do VCRUNTIME140.dll: compile sem RUSTFLAGS" >&2
+        exit 1
+      fi
+      cp "$EXE" dist/stage/
+    done
     "$PY" scripts/licenses.py "dist/stage/$LICENSES" x86_64-pc-windows-msvc
-    cp "$EXE" dist/stage/
     ZIP="duck-sheets-$VERSION-windows-x64-portatil.zip"
     powershell -NoProfile -Command "Compress-Archive -Path dist/stage/* -DestinationPath 'dist/$ZIP' -Force"
     cp "$ASSETS/icon.ico" dist/stage/
@@ -49,7 +51,7 @@ case "$OS" in
     ;;
   Linux)
     "$PY" scripts/licenses.py "dist/stage/$LICENSES" x86_64-unknown-linux-gnu
-    cp "$T/release/duck-sheets" dist/stage/
+    cp "$T/release/duck-sheets" "$T/release/duck-mcp" dist/stage/
     bash scripts/package/linux.sh "$VERSION" "$NUMBER" dist/stage
     ;;
   Darwin)
@@ -57,9 +59,12 @@ case "$OS" in
     APP="dist/stage/Duck Sheets.app"
     "$PY" scripts/licenses.py "dist/stage/$LICENSES" aarch64-apple-darwin x86_64-apple-darwin
     mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-    lipo -create -output "$APP/Contents/MacOS/duck-sheets" \
-      "$T/aarch64-apple-darwin/release/duck-sheets" "$T/x86_64-apple-darwin/release/duck-sheets"
-    strip -x "$APP/Contents/MacOS/duck-sheets"
+    # O duck-mcp vai ao lado do programa e se atualiza junto com o .app.
+    for B in duck-sheets duck-mcp; do
+      lipo -create -output "$APP/Contents/MacOS/$B" \
+        "$T/aarch64-apple-darwin/release/$B" "$T/x86_64-apple-darwin/release/$B"
+      strip -x "$APP/Contents/MacOS/$B"
+    done
     cp "$ASSETS/icon.icns" "$APP/Contents/Resources/duck-sheets.icns"
     cp LICENSE "dist/stage/$LICENSES" "$APP/Contents/Resources/"
     cat > "$APP/Contents/Info.plist" <<EOF
@@ -97,6 +102,8 @@ EOF
     plutil -lint -s "$APP/Contents/Info.plist"
     # O binário sai do linker com assinatura ad-hoc só dele; o bundle precisa
     # da sua, senão o macOS acusa "app danificado" ao abrir o que foi baixado.
+    # O duck-mcp primeiro: o bundle só se assina com o que tem dentro já assinado.
+    codesign --force -s - --identifier dev.duck-office.mcp "$APP/Contents/MacOS/duck-mcp"
     codesign --force -s - "$APP"
     codesign --verify --strict "$APP"
     # O que o programa baixa para se atualizar.

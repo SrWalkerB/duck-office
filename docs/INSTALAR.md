@@ -22,6 +22,10 @@ Portátil: extraia o `.zip` e abra o `duck-sheets.exe`.
 
 Precisa de uma placa com Vulkan (ou do `mesa-vulkan-drivers`).
 
+### No Claude (MCP)
+
+Todos os pacotes levam também o `duck-mcp`, o servidor que deixa o Claude ler, calcular e escrever nas suas planilhas. Para ligá-lo ao Claude Desktop ou ao Claude Code, veja [docs/MCP.md](https://github.com/SrWalkerB/duck-office/blob/main/docs/MCP.md).
+
 ### Atualizações
 
 O instalador do Windows (só para o seu usuário), o `.app` do macOS e o AppImage se atualizam sozinhos: a versão nova é baixada em segundo plano, conferida e instalada quando a última janela fecha. Dá para desligar em **Configurações** e para procurar na hora em **Arquivo › Procurar atualizações**. Os outros só avisam que há versão nova.

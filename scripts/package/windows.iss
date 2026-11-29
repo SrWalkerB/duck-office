@@ -3,6 +3,8 @@
 #define App "Duck Sheets"
 #define Id "duck-sheets"
 #define Exe "duck-sheets.exe"
+; O servidor MCP (docs/MCP.md): sem janela, quem o abre é o Claude.
+#define Mcp "duck-mcp.exe"
 #define Prog "duck-sheets.Arquivo"
 #define Url "https://github.com/SrWalkerB/duck-office"
 
@@ -67,8 +69,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#Stage}\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Stage}\{#Mcp}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "{#Stage}\LICENCAS-DE-TERCEIROS.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+; Os duck-mcp que ainda estavam em uso na atualização anterior (veja PrepareToInstall).
+[InstallDelete]
+Type: files; Name: "{app}\duck-mcp-*.antigo"
+
+[UninstallDelete]
+Type: files; Name: "{app}\duck-mcp-*.antigo"
 
 [Icons]
 Name: "{autoprograms}\{#App}"; Filename: "{app}\{#Exe}"; Comment: "{cm:AppAbout}"
@@ -103,6 +113,19 @@ Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#App}}"; Flags: nowai
 Filename: "{app}\{#Exe}"; Flags: nowait; Check: Reopen
 
 [Code]
+// O Claude deixa o duck-mcp.exe aberto enquanto está aberto, e um .exe em uso
+// não se apaga, mas se renomeia: a cópia velha sai do caminho (e segue rodando
+// até o Claude a fechar), a nova entra no lugar, e a velha some na próxima vez.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Exe: String;
+begin
+  Result := '';
+  Exe := ExpandConstant('{app}\{#Mcp}');
+  if FileExists(Exe) and not DeleteFile(Exe) then
+    RenameFile(Exe, ExpandConstant('{app}\duck-mcp-') + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0) + '.antigo');
+end;
+
 function Reopen: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:reabrir|0}') = '1');

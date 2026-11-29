@@ -13,6 +13,14 @@ confere() { # texto comando...
   fi
 }
 versao() { [[ "$("$1" --version)" == "Duck Sheets $VERSAO" ]]; }
+# O servidor MCP responde com a versão certa e a lista de ferramentas.
+mcp() {
+  local r
+  r=$(printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$1")
+  grep -q "\"version\":\"$VERSAO\"" <<< "$r" && grep -q '"abrir_planilha"' <<< "$r"
+}
 
 hdiutil verify -quiet "$DMG"
 M=$(hdiutil attach -nobrowse -readonly "$DMG" | awk -F'\t' '/\/Volumes\//{print $3}')
@@ -29,9 +37,13 @@ cp -R "$M/Duck Sheets.app" "$D/"
 hdiutil detach -quiet "$M" || hdiutil detach -force -quiet "$M"
 APP="$D/Duck Sheets.app"
 EXE="$APP/Contents/MacOS/duck-sheets"
+MCP="$APP/Contents/MacOS/duck-mcp"
 confere "assinatura do .app" codesign --verify --strict "$APP"
 confere "Apple Silicon e Intel" lipo "$EXE" -verify_arch arm64 x86_64
 confere "abre" versao "$EXE"
+confere "duck-mcp para Apple Silicon e Intel" lipo "$MCP" -verify_arch arm64 x86_64
+confere "duck-mcp assinado" codesign --verify --strict "$MCP"
+confere "o duck-mcp responde" mcp "$MCP"
 confere "ícone" test -s "$APP/Contents/Resources/duck-sheets.icns"
 confere "licenças" test -s "$APP/Contents/Resources/LICENCAS-DE-TERCEIROS.txt"
 confere "macOS 11" bash -c "otool -l '$EXE' | grep -A3 LC_BUILD_VERSION | grep -q 'minos 11.0'"
@@ -54,5 +66,6 @@ if [[ -f ensaio/chave.key ]]; then
   confere "o .app foi trocado" test "$(stat -f %i "$APP")" != "$antes"
   confere "assinatura depois de atualizar" codesign --verify --strict "$APP"
   confere "abre depois de atualizar" versao "$EXE"
+  confere "o duck-mcp responde depois de atualizar" mcp "$MCP"
   confere "nada sobrou na pasta" test "$(ls -A "$D" | wc -l)" -eq 1
 fi

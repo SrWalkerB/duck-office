@@ -12,6 +12,14 @@ confere() { # texto comando...
   fi
 }
 versao() { [[ "$("$@" --version)" == "Duck Sheets $VERSAO" ]]; }
+# O servidor MCP responde com a versão certa e a lista de ferramentas.
+mcp() {
+  local r
+  r=$(printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "$@")
+  grep -q "\"version\":\"$VERSAO\"" <<< "$r" && grep -q '"abrir_planilha"' <<< "$r"
+}
 
 if command -v apt-get >/dev/null; then
   apt-get update -q
@@ -20,6 +28,7 @@ else
   dnf install -qy --setopt=install_weak_deps=False "./$P.rpm" curl tar gzip
 fi
 confere "o pacote instalado abre" versao duck-sheets
+confere "o duck-mcp instalado responde" mcp /usr/bin/duck-mcp
 for f in applications/duck-sheets.desktop metainfo/duck-sheets.metainfo.xml \
   icons/hicolor/256x256/apps/duck-sheets.png icons/hicolor/scalable/apps/duck-sheets.svg; do
   confere "/usr/share/$f" test -s "/usr/share/$f"
@@ -27,15 +36,17 @@ done
 # As imagens de contêiner não gravam /usr/share/doc: confere o que o pacote leva.
 if command -v dpkg >/dev/null; then lista=$(dpkg -L duck-sheets); else lista=$(rpm -ql duck-sheets); fi
 confere "licenças no pacote" grep -q LICENCAS-DE-TERCEIROS.txt <<< "$lista"
-confere "nenhuma biblioteca faltando" bash -c '! ldd /usr/bin/duck-sheets | grep "not found"'
+confere "nenhuma biblioteca faltando" bash -c '! ldd /usr/bin/duck-sheets /usr/bin/duck-mcp | grep "not found"'
 
 mkdir -p /tmp/x && tar -C /tmp/x -xzf "$P.tar.gz"
 confere "o .tar.gz abre" versao "/tmp/x/$(basename "$P")/duck-sheets"
+confere "o duck-mcp do .tar.gz responde" mcp "/tmp/x/$(basename "$P")/duck-mcp"
 
 cp "$P.AppImage" /tmp/Duck.AppImage
 chmod +x /tmp/Duck.AppImage
 app() { APPIMAGE=/tmp/Duck.AppImage APPIMAGE_EXTRACT_AND_RUN=1 /tmp/Duck.AppImage "$@"; }
 confere "o AppImage abre" versao app
+confere "o AppImage --mcp responde" mcp app --mcp
 
 # --- atualização de ponta a ponta (só no ensaio) -----------------------------
 if [[ -f ensaio/chave.key ]]; then
@@ -60,6 +71,7 @@ if [[ -f ensaio/chave.key ]]; then
   app --atualizar
   confere "o AppImage foi trocado" test "$(sha256sum /tmp/Duck.AppImage | cut -d' ' -f1)" = "$soma"
   confere "abre depois de atualizar" versao app
+  confere "o --mcp responde depois de atualizar" mcp app --mcp
   # O pacote do sistema só avisa.
   confere "o .deb ou .rpm só avisa" bash -c 'duck-sheets --atualizar | grep -q "instalar à mão"'
 fi

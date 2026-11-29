@@ -23,8 +23,11 @@ fi
 ROOT="$STAGE/raiz"
 mkdir -p "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/metainfo" \
   "$ROOT/usr/share/doc/duck-sheets" "$ROOT/usr/share/icons/hicolor"/{64x64,256x256,scalable}/apps
-install -m 755 "$STAGE/duck-sheets" "$ROOT/usr/bin/duck-sheets"
-strip "$ROOT/usr/bin/duck-sheets"
+# O duck-mcp é o servidor MCP (docs/MCP.md), sem janela.
+for b in duck-sheets duck-mcp; do
+  install -m 755 "$STAGE/$b" "$ROOT/usr/bin/$b"
+  strip "$ROOT/usr/bin/$b"
+done
 install -m 644 "$ASSETS/icon-64.png" "$ROOT/usr/share/icons/hicolor/64x64/apps/duck-sheets.png"
 install -m 644 "$ASSETS/icon-256.png" "$ROOT/usr/share/icons/hicolor/256x256/apps/duck-sheets.png"
 install -m 644 "$ASSETS/icon.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/duck-sheets.svg"
@@ -71,7 +74,7 @@ SIZE=$(du -sk "$ROOT" | cut -f1)
 
 # --- .tar.gz -----------------------------------------------------------------
 mkdir -p "$STAGE/$NAME"
-cp "$ROOT/usr/bin/duck-sheets" "$STAGE/LICENSE" "$STAGE/LICENCAS-DE-TERCEIROS.txt" "$STAGE/$NAME/"
+cp "$ROOT/usr/bin/duck-sheets" "$ROOT/usr/bin/duck-mcp" "$STAGE/LICENSE" "$STAGE/LICENCAS-DE-TERCEIROS.txt" "$STAGE/$NAME/"
 cp "$ROOT/usr/share/applications/duck-sheets.desktop" "$STAGE/$NAME/"
 cp "$ASSETS/icon-256.png" "$STAGE/$NAME/duck-sheets.png"
 tar -C "$STAGE" --owner=0 --group=0 -czf "dist/$NAME.tar.gz" "$NAME"
@@ -121,6 +124,7 @@ sem travar, com gráficos, tabelas dinâmicas e macros.
 cp -a $(realpath "$ROOT")/. %{buildroot}/
 %files
 /usr/bin/duck-sheets
+/usr/bin/duck-mcp
 /usr/share/applications/duck-sheets.desktop
 /usr/share/metainfo/duck-sheets.metainfo.xml
 /usr/share/icons/hicolor/64x64/apps/duck-sheets.png
@@ -146,7 +150,17 @@ fetch https://github.com/AppImage/type2-runtime/releases/download/20251108/runti
 chmod +x "$TOOLS/appimagetool"
 DIR="$STAGE/duck-sheets.AppDir"
 cp -r "$ROOT" "$DIR"
-ln -s usr/bin/duck-sheets "$DIR/AppRun"
+# `Duck.AppImage --mcp` é o servidor MCP; o resto, o programa.
+cat > "$DIR/AppRun" <<'EOF'
+#!/bin/sh
+d="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+if [ "$1" = --mcp ]; then
+  shift
+  exec "$d/usr/bin/duck-mcp" "$@"
+fi
+exec "$d/usr/bin/duck-sheets" "$@"
+EOF
+chmod 755 "$DIR/AppRun"
 cp "$ROOT/usr/share/applications/duck-sheets.desktop" "$ASSETS/icon-256.png" "$DIR/"
 mv "$DIR/icon-256.png" "$DIR/duck-sheets.png"
 ln -s duck-sheets.png "$DIR/.DirIcon"
