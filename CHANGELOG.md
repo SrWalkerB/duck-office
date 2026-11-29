@@ -1,5 +1,11 @@
 # Novidades
 
+## Próxima versão
+
+### Novidades
+
+- **Duck Sheets no Claude (MCP)**: o novo `duck-mcp` deixa um assistente de IA abrir suas planilhas, responder perguntas sobre os dados, calcular fórmulas com o motor do Duck Sheets, escrever valores e fórmulas, criar abas e planilhas novas. Nada é gravado sem pedir para salvar. Veja [docs/MCP.md](docs/MCP.md).
+
 ## 1.0.0-beta.2
 
 ### Correções

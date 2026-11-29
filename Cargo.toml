@@ -16,6 +16,7 @@ members = [
     "crates/duck-vba",
     "crates/duck-dax",
     "crates/duck-bench",
+    "crates/duck-mcp",
 ]
 
 [workspace.package]

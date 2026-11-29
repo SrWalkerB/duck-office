@@ -1,0 +1,15 @@
+[package]
+name = "duck-mcp"
+description = "Servidor MCP do Duck Sheets: ler, perguntar, calcular e escrever em planilhas sem abrir a janela"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+duck-calc = { path = "../duck-calc" }
+duck-core = { path = "../duck-core" }
+duck-xlsx = { path = "../duck-xlsx" }
+rayon = "1.12.0"
+serde_json = "1.0"

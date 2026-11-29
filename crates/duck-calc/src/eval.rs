@@ -419,24 +419,21 @@ impl Engine {
             reduced: Cell::new(false),
             stacks: None,
         };
-        let v = e.eval(f.root);
-        let arr = match &v {
-            V::Arr(a) if a.rows * a.cols > 1 => Some(a.clone()),
-            V::Ref(r) if array && !r.is_cell() => Some(e.to_arr(v.clone())),
-            _ => None,
-        };
-        if let Some(a) = arr.filter(|_| array) {
-            let vals: Vec<CellValue> = a.v.iter().map(|x| e.final_value(x.clone()).to_cell()).collect();
-            if e.opaque {
-                return None;
-            }
-            return Some(Full::Many { rows: a.rows, cols: a.cols, v: vals });
-        }
-        let v = e.final_value(v);
-        if e.opaque {
+        full_value(&mut e)
+    }
+
+    /// Avalia uma fórmula solta (sem `=`, como o arquivo guarda) como se
+    /// estivesse na célula (`row`, `col`) da aba `sheet`, no modo do Excel
+    /// atual: o resultado inteiro, com a matriz quando espalha. Não grava
+    /// nada. `None` se passa por algo que o motor não calcula.
+    pub fn eval_text(&self, book: &Book, text: &str, sheet: u32, row: u32, col: u32) -> Option<Full> {
+        let f = parse::compile(text, sheet, row, col, book);
+        if f.flags & parse::flag::OPAQUE != 0 {
             return None;
         }
-        Some(Full::One(v.to_cell()))
+        let mut e = Eval::new(book, self, &f, sheet, row, col);
+        e.array = true;
+        full_value(&mut e)
     }
 
     /// A fórmula dá o mesmo resultado sem o modo matricial? Se não (usa
@@ -523,6 +520,29 @@ impl Engine {
         }
         Some(v.to_cell())
     }
+}
+
+/// O resultado da fórmula de `e`: a matriz inteira, se for uma (no modo
+/// matricial), ou o valor.
+fn full_value(e: &mut Eval) -> Option<Full> {
+    let v = e.eval(e.f.root);
+    let arr = match &v {
+        V::Arr(a) if a.rows * a.cols > 1 => Some(a.clone()),
+        V::Ref(r) if e.array && !r.is_cell() => Some(e.to_arr(v.clone())),
+        _ => None,
+    };
+    if let Some(a) = arr.filter(|_| e.array) {
+        let vals: Vec<CellValue> = a.v.iter().map(|x| e.final_value(x.clone()).to_cell()).collect();
+        if e.opaque {
+            return None;
+        }
+        return Some(Full::Many { rows: a.rows, cols: a.cols, v: vals });
+    }
+    let v = e.final_value(v);
+    if e.opaque {
+        return None;
+    }
+    Some(Full::One(v.to_cell()))
 }
 
 // ---------------------------------------------------------------------------

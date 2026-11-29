@@ -2,7 +2,7 @@
 
 Suíte office nativa e focada em performance, para Windows, Linux e macOS. O primeiro app é o **Duck Sheets** (planilhas compatíveis com `.xlsx`/`.xlsm`; abre também `.xlsb` e `.csv`), feito para abrir arquivos gigantes sem travar.
 
-Instalar: [docs/INSTALAR.md](docs/INSTALAR.md) · Novidades: [CHANGELOG.md](CHANGELOG.md) · Roadmap e status das fases: [ROADMAP.md](ROADMAP.md) · Decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Medições: [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
+Instalar: [docs/INSTALAR.md](docs/INSTALAR.md) · No Claude (MCP): [docs/MCP.md](docs/MCP.md) · Novidades: [CHANGELOG.md](CHANGELOG.md) · Roadmap e status das fases: [ROADMAP.md](ROADMAP.md) · Decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Medições: [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 
 ## Estrutura
 
@@ -27,6 +27,7 @@ crates/              a suíte office
   duck-emf/          imagens EMF (registros GDI) para pixels
   duck-vba/          macros: projeto VBA do arquivo, analisador, interpretador e objetos do Excel
   duck-dax/          Modelo de Dados: definições, medidas DAX e consultas das dinâmicas
+  duck-mcp/          servidor MCP: perguntas, cálculos e escrita em planilhas por um assistente de IA
   duck-bench/        medição e conferência: open, sweep, verify, roundtrip, conferir-pacote, calc,
                      dinamicas, modelo, objetos, regress, gen, gen-showcase, inflate, preview
 scripts/
