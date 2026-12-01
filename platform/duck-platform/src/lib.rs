@@ -287,14 +287,17 @@ impl Window {
 
     /// Pergunta sim/não (modal). `true` = sim.
     pub fn confirm(&self, title: &str, text: &str) -> bool {
-        rfd::MessageDialog::new()
+        let r = rfd::MessageDialog::new()
             .set_title(title)
             .set_description(text)
             .set_level(rfd::MessageLevel::Warning)
             .set_parent(&*self.inner)
             .set_buttons(rfd::MessageButtons::OkCancelCustom("Continuar".into(), "Cancelar".into()))
-            .show()
-            == rfd::MessageDialogResult::Custom("Continuar".into())
+            .show();
+        // Sem `common-controls-v6`, o Windows mostra a caixa simples (OK e
+        // Cancelar) e devolve `Ok`, não o botão com o nosso texto.
+        matches!(r, rfd::MessageDialogResult::Ok)
+            || r == rfd::MessageDialogResult::Custom("Continuar".into())
     }
 
     /// Pergunta "salvar as alterações?" com três respostas (modal).
