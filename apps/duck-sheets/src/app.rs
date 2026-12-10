@@ -162,6 +162,38 @@ impl View {
         }
     }
 
+    /// Ctrl+clique dentro da seleção: tira o retângulo `cut` de todas as
+    /// áreas (cada uma se parte em até quatro), como no Excel 365. A célula
+    /// ativa vai para o pedaço logo depois do que saiu. `false` = `cut` não
+    /// estava selecionado ou não sobraria nada.
+    pub fn deselect(&mut self, cut: (u32, u32, u32, u32)) -> bool {
+        let areas = self.areas();
+        if !areas.iter().any(|a| overlaps(*a, cut)) {
+            return false;
+        }
+        let mut left = Vec::new();
+        let mut next = None;
+        for a in areas {
+            for (k, p) in subtract(a, cut).into_iter().enumerate() {
+                // Ordem de `subtract`: direita e baixo vêm antes.
+                if next.is_none() && k == 0 && overlaps(a, cut) {
+                    next = Some(left.len());
+                }
+                left.push(p);
+            }
+        }
+        if left.is_empty() {
+            return false;
+        }
+        let i = next.unwrap_or(left.len() - 1).min(left.len() - 1);
+        let (r0, c0, r1, c1) = left.remove(i);
+        self.extra = left;
+        self.anchor = (r0, c0);
+        self.cur = (r1, c1);
+        self.extra_anchor = self.anchor;
+        true
+    }
+
     /// Seleção nova: as outras áreas saem.
     pub fn single(&mut self) {
         self.extra.clear();
@@ -184,6 +216,49 @@ impl View {
             return self.row_styles[i].1;
         }
         self.col_style(c)
+    }
+}
+
+fn overlaps(a: (u32, u32, u32, u32), b: (u32, u32, u32, u32)) -> bool {
+    a.0 <= b.2 && b.0 <= a.2 && a.1 <= b.3 && b.1 <= a.3
+}
+
+/// `a` menos `b`, em retângulos: direita, baixo, esquerda, cima.
+fn subtract(a: (u32, u32, u32, u32), b: (u32, u32, u32, u32)) -> Vec<(u32, u32, u32, u32)> {
+    if !overlaps(a, b) {
+        return vec![a];
+    }
+    let (r0, r1) = (a.0.max(b.0), a.2.min(b.2));
+    let mut v = Vec::new();
+    if b.3 < a.3 {
+        v.push((r0, b.3 + 1, r1, a.3));
+    }
+    if b.2 < a.2 {
+        v.push((b.2 + 1, a.1, a.2, a.3));
+    }
+    if b.1 > a.1 {
+        v.push((r0, a.1, r1, b.1 - 1));
+    }
+    if b.0 > a.0 {
+        v.push((a.0, a.1, b.0 - 1, a.3));
+    }
+    v
+}
+
+#[cfg(test)]
+mod deselect_tests {
+    use super::subtract;
+
+    #[test]
+    fn subtract_splits_in_pieces() {
+        // Coluna B inteira menos B1: sobra B2 até o fim.
+        assert_eq!(subtract((0, 1, 99, 1), (0, 1, 0, 1)), vec![(1, 1, 99, 1)]);
+        // Bloco 3×3 menos o meio: quatro pedaços que cobrem os outros 8.
+        let p = subtract((0, 0, 2, 2), (1, 1, 1, 1));
+        let n: u32 = p.iter().map(|a| (a.2 - a.0 + 1) * (a.3 - a.1 + 1)).sum();
+        assert_eq!((p.len(), n), (4, 8));
+        assert_eq!(subtract((0, 0, 0, 0), (0, 0, 0, 0)), vec![]);
+        assert_eq!(subtract((0, 0, 1, 1), (5, 5, 5, 5)), vec![(0, 0, 1, 1)]);
     }
 }
 
@@ -1828,6 +1903,7 @@ impl SheetsApp {
                 v.anchor.0 = 0;
                 v.cur = (nr - 1, c);
             } else {
+                v.begin_area(mods.ctrl || mods.logo, false);
                 v.anchor = (0, c);
                 v.cur = (nr - 1, c);
             }
@@ -1842,6 +1918,7 @@ impl SheetsApp {
                 v.anchor.1 = 0;
                 v.cur = (r, nc - 1);
             } else {
+                v.begin_area(mods.ctrl || mods.logo, false);
                 v.anchor = (r, 0);
                 v.cur = (r, nc - 1);
             }
@@ -1910,6 +1987,16 @@ impl SheetsApp {
                 return;
             }
             let Some(v) = self.doc.as_mut().and_then(|d| d.view_mut()) else { return };
+            // Ctrl+clique numa célula já selecionada: ela sai da seleção.
+            if add {
+                let cut = match v.merges.at(r, c) {
+                    Some(m) => (m.first_row, m.first_col, m.last_row, m.last_col),
+                    None => (r, c, r, c),
+                };
+                if v.deselect(cut) {
+                    return;
+                }
+            }
             v.begin_area(add, mods.shift);
             v.cur = (r, c);
             if !mods.shift {
