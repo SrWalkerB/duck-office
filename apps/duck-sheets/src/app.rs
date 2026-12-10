@@ -965,7 +965,11 @@ impl SheetsApp {
                         if self.unattended() {
                             self.error = Some(e);
                         } else {
-                            duck_platform::message_box("Não foi possível abrir o arquivo", &e);
+                            let title = "Não foi possível abrir o arquivo";
+                            match &self.window {
+                                Some(w) => w.error_box(title, &e),
+                                None => duck_platform::message_box(title, &e),
+                            }
                             // Uma cópia de recuperação que não abre fica na pasta.
                             if self.recovery.is_adopted(&path) {
                                 self.recovery.adopted = None;

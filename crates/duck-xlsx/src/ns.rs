@@ -237,6 +237,79 @@ pub(crate) fn canonical(xml: &[u8]) -> Cow<'_, [u8]> {
     Cow::Owned(out)
 }
 
+/// Namespaces que os leitores procuram sem prefixo (`<sheet>`, `<c>`,
+/// `<Relationship>`...).
+const PLAIN: [&[u8]; 4] = [
+    b"http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    b"http://purl.oclc.org/ooxml/spreadsheetml/main",
+    b"http://schemas.openxmlformats.org/package/2006/relationships",
+    b"http://schemas.openxmlformats.org/package/2006/content-types",
+];
+
+/// `xml` sem o prefixo dos namespaces de [`PLAIN`], se a parte usar um. O
+/// OpenXML SDK (.NET) grava `<x:worksheet xmlns:x="…/main"><x:sheetData>`:
+/// válido, mas os leitores procuram `<sheetData>`. A raiz ganha a declaração
+/// `xmlns` do namespace padrão; as outras declarações ficam como estão.
+/// `None`: nada a mudar, ou a raiz já tem outro namespace padrão.
+pub(crate) fn unprefixed(xml: &[u8]) -> Option<Vec<u8>> {
+    if !PLAIN.iter().any(|u| memmem::find(xml, u).is_some()) {
+        return None;
+    }
+    // Prefixos ligados a um namespace de `PLAIN` (prefixo, namespace).
+    let mut bound: Vec<(&[u8], &[u8])> = Vec::new();
+    // Declaração `xmlns` da raiz (Some(None) = a raiz não tem).
+    let mut root_default: Option<Option<&[u8]>> = None;
+    for e in Scan::new(xml) {
+        if e.kind == Kind::Close {
+            continue;
+        }
+        let mut default = None;
+        for_each_value(&xml[e.name_end..e.end - 1], |k, v| {
+            if k == b"xmlns" {
+                default = Some(v);
+            } else if let Some(p) = k.strip_prefix(b"xmlns:")
+                && !p.is_empty()
+                && PLAIN.contains(&v)
+                && !bound.iter().any(|b| b.0 == p)
+            {
+                bound.push((p, v));
+            }
+        });
+        root_default.get_or_insert(default);
+    }
+    let root_default = root_default?;
+    if bound.is_empty() || root_default.is_some_and(|d| !PLAIN.contains(&d)) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(xml.len() + 80);
+    let mut last = 0;
+    let mut root = true;
+    let mut changed = false;
+    for e in Scan::new(xml) {
+        let strip = bound.iter().find(|b| b.0 == e.prefix);
+        changed |= strip.is_some();
+        let open = e.kind != Kind::Close;
+        if strip.is_some() || (root && open) {
+            out.extend_from_slice(&xml[last..e.start]);
+            out.extend_from_slice(if open { b"<" } else { b"</" });
+            match strip {
+                Some(_) => out.extend_from_slice(e.local),
+                None => out.extend_from_slice(&xml[e.start + 1..e.name_end]),
+            }
+            last = e.name_end;
+            if root && open && root_default.is_none() {
+                let uri = strip.map_or(bound[0].1, |b| b.1);
+                out.extend_from_slice(b" xmlns=\"");
+                out.extend_from_slice(uri);
+                out.push(b'"');
+            }
+        }
+        root &= !open;
+    }
+    out.extend_from_slice(&xml[last..]);
+    changed.then_some(out)
+}
+
 /// Prefixo de um atributo (menos `xmlns:` e `xml:`, que não mudam).
 fn attr_prefix(k: &[u8]) -> Option<&[u8]> {
     memchr(b':', k).map(|i| &k[..i]).filter(|p| !matches!(*p, b"xmlns" | b"xml"))
@@ -299,6 +372,33 @@ mod tests {
         assert_eq!(got, want);
     }
 
+    /// Planilha do OpenXML SDK: `<x:sheet>` vira `<sheet>` e a raiz declara o
+    /// namespace padrão.
+    #[test]
+    fn prefixed_spreadsheetml() {
+        const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        let xml = format!(
+            r#"<?xml version="1.0"?><x:workbook xmlns:x="{M}"><x:sheets><x:sheet xmlns:r="{R}" name="A" r:id="R1"/></x:sheets><!-- <x:no> --></x:workbook>"#
+        );
+        let got = String::from_utf8(unprefixed(xml.as_bytes()).unwrap()).unwrap();
+        let want = format!(
+            r#"<?xml version="1.0"?><workbook xmlns="{M}" xmlns:x="{M}"><sheets><sheet xmlns:r="{R}" name="A" r:id="R1"/></sheets><!-- <x:no> --></workbook>"#
+        );
+        assert_eq!(got, want);
+        // O resultado já não muda (o pacote convertido não é convertido de novo).
+        assert!(unprefixed(got.as_bytes()).is_none());
+        // Já sem prefixo, ou com o namespace padrão de outra coisa: nada muda.
+        assert!(unprefixed(format!(r#"<workbook xmlns="{M}"><sheets/></workbook>"#).as_bytes()).is_none());
+        assert!(unprefixed(format!(r#"<q xmlns="urn:q" xmlns:x="{M}"><x:c/></q>"#).as_bytes()).is_none());
+        // `.rels` com prefixo.
+        let rels = r#"<p:Relationships xmlns:p="http://schemas.openxmlformats.org/package/2006/relationships"><p:Relationship Id="a"/></p:Relationships>"#;
+        let got = String::from_utf8(unprefixed(rels.as_bytes()).unwrap()).unwrap();
+        assert!(got.starts_with(
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" xmlns:p="#
+        ));
+        assert!(got.ends_with(r#"><Relationship Id="a"/></Relationships>"#), "{got}");
+    }
+
     #[test]
     fn broken_xml_does_not_panic() {
         let full =
@@ -306,6 +406,11 @@ mod tests {
         for n in 0..full.len() {
             canonical(&full.as_bytes()[..n]);
             canonical(&full.as_bytes()[n..]);
+        }
+        let main = r#"<x:w xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:c r="1">1</x:c></x:w>"#;
+        for n in 0..main.len() {
+            unprefixed(&main.as_bytes()[..n]);
+            unprefixed(&main.as_bytes()[n..]);
         }
         for s in ["<>", "</>", "<", "</", "<!", "<!-->", "<?>", "< xmlns=", "<a xmlns='", "<a xmlns:=''/>"] {
             canonical(format!("<q xmlns='{C}'>{s}").as_bytes());

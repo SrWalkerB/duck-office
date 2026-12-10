@@ -76,7 +76,11 @@ impl Package {
         // leitura, o conteúdo lido pode ficar inconsistente (como em qualquer
         // leitor), mas não há escrita através do mapeamento.
         let mmap = unsafe { Mmap::map(file)? };
-        Self::from_mmap(mmap)
+        let pkg = Self::from_mmap(mmap)?;
+        match pkg.unprefixed_copy() {
+            Some(plain) => Self::from_mmap(plain),
+            None => Ok(pkg),
+        }
     }
 
     fn from_mmap(mmap: Mmap) -> Result<Self, Error> {
@@ -116,6 +120,39 @@ impl Package {
         let mut pkg = Self { mmap, entries, xlsb: None };
         pkg.xlsb = crate::xlsb::Layer::new(&pkg).map(Box::new);
         Ok(pkg)
+    }
+
+    /// Pacote com o XML em prefixo (`<x:sheet>`, do OpenXML SDK): uma cópia em
+    /// memória com os nomes de costume, para que leitura e gravação vejam o
+    /// mesmo XML de sempre. `None` para os pacotes comuns (só o workbook é lido
+    /// para saber).
+    fn unprefixed_copy(&self) -> Option<Mmap> {
+        if self.xlsb.is_some() {
+            return None;
+        }
+        let wb = crate::parts::rel_targets_typed(self, "")
+            .into_iter()
+            .find(|r| r.1.ends_with("/officeDocument"))
+            .map_or_else(|| "xl/workbook.xml".to_string(), |r| r.2);
+        // `.rels` também pode vir em prefixo: aí o workbook é o de costume.
+        let wb = if self.has_raw(&wb) { wb } else { "xl/workbook.xml".to_string() };
+        crate::ns::unprefixed(&self.read_raw(&wb).ok()?)?;
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for e in self.entries_in_order() {
+            let mut data = self.read_raw(&e.name).ok()?;
+            let lower = e.name.to_ascii_lowercase();
+            if (lower.ends_with(".xml") || lower.ends_with(".rels"))
+                && let Some(plain) = crate::ns::unprefixed(&data)
+            {
+                data = plain;
+            }
+            zip.start_file(e.name.as_str(), zip::write::SimpleFileOptions::default()).ok()?;
+            std::io::Write::write_all(&mut zip, &data).ok()?;
+        }
+        let bytes = zip.finish().ok()?.into_inner();
+        let mut map = memmap2::MmapMut::map_anon(bytes.len()).ok()?;
+        map.copy_from_slice(&bytes);
+        map.make_read_only().ok()
     }
 
     /// A camada do `.xlsb`, se o pacote for um.

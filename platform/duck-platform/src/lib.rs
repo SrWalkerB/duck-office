@@ -285,6 +285,17 @@ impl Window {
         d.save_file()
     }
 
+    /// Erro numa caixa presa à janela: sem a janela-pai, a caixa pode nascer
+    /// atrás dela e o app parece travado numa janela vazia.
+    pub fn error_box(&self, title: &str, text: &str) {
+        rfd::MessageDialog::new()
+            .set_title(title)
+            .set_description(text)
+            .set_level(rfd::MessageLevel::Error)
+            .set_parent(&*self.inner)
+            .show();
+    }
+
     /// Pergunta sim/não (modal). `true` = sim.
     pub fn confirm(&self, title: &str, text: &str) -> bool {
         let r = rfd::MessageDialog::new()
