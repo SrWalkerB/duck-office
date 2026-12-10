@@ -95,6 +95,29 @@ pub fn parse_input(s: &str, date1904: bool, today: (i32, u32, u32)) -> Input {
     Input::Value(CellValue::Text(s.to_string()), None)
 }
 
+/// O que se digita na célula: como [`parse_input`], mas `313.16` (ponto
+/// decimal, sem vírgula) também vira número. Quem digita assim quer
+/// número; `1.234` continua milhar. Só para a digitação: `VALOR("12.34")`
+/// segue o Excel e dá erro.
+pub fn parse_typed(s: &str, date1904: bool, today: (i32, u32, u32)) -> Input {
+    let input = parse_input(s, date1904, today);
+    if let Input::Value(CellValue::Text(_), _) = &input {
+        let t = s.trim();
+        let body = t.strip_suffix('%').unwrap_or(t).trim();
+        let body = body.strip_prefix(['-', '+']).unwrap_or(body);
+        if let Some((i, f)) = body.split_once('.')
+            && !i.is_empty()
+            && !f.is_empty()
+            && i.bytes().chain(f.bytes()).all(|b| b.is_ascii_digit())
+            && let again @ Input::Value(CellValue::Number(_), _) =
+                parse_input(&t.replacen('.', ",", 1), date1904, today)
+        {
+            return again;
+        }
+    }
+    input
+}
+
 #[derive(Default)]
 struct Num {
     decimals: bool,
@@ -422,6 +445,13 @@ mod tests {
         assert_eq!(val("-R$ 10"), num(-10.0, Some(fmt::CURRENCY)));
         assert_eq!(val("1,5E+3"), num(1500.0, Some(fmt::SCIENTIFIC)));
         assert_eq!(val("12.34"), Input::Value(CellValue::Text("12.34".into()), None));
+        let typed = |s| parse_typed(s, false, TODAY);
+        assert_eq!(typed("313.16"), num(313.16, None));
+        assert_eq!(typed("-0.5"), num(-0.5, None));
+        assert_eq!(typed("12.5%"), num(0.125, Some(fmt::PERCENT_DEC)));
+        assert_eq!(typed("1.234"), num(1234.0, Some(fmt::THOUSANDS)));
+        assert_eq!(typed("1.2.3"), Input::Value(CellValue::Text("1.2.3".into()), None));
+        assert_eq!(typed("v1.2"), Input::Value(CellValue::Text("v1.2".into()), None));
         assert_eq!(val("abc"), Input::Value(CellValue::Text("abc".into()), None));
         assert_eq!(val("'123"), Input::Value(CellValue::Text("123".into()), None));
     }

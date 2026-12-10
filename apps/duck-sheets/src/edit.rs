@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use duck_core::input::{Input, parse_input};
+use duck_core::input::{Input, parse_typed};
 use duck_core::{CellChange, CellValue, CfCtx, CfState, Command, Sheet, Value};
 use duck_platform::{Clipboard, Key, Modifiers, SaveChoice};
 use duck_ui::TextInput;
@@ -730,7 +730,7 @@ impl SheetsApp {
         let mut rich = None;
         let today = self.today;
         let Some(date1904) = self.doc.as_ref().map(|d| d.date1904) else { return true };
-        let mut input = parse_input(&text, date1904, duck_core::input::today());
+        let mut input = parse_typed(&text, date1904, duck_core::input::today());
         if let Input::Formula(f) = &mut input {
             match self.file_formula(f, r, c) {
                 Ok(x) => *f = x,

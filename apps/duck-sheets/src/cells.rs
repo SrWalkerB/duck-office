@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use duck_core::cells::CellOp;
-use duck_core::input::{Input, parse_input};
+use duck_core::input::{Input, parse_typed};
 use duck_core::{Axis, CellChange, CellRange, CellValue, CfCtx, Command, Shift, Value};
 use rayon::prelude::*;
 
@@ -367,7 +367,7 @@ impl SheetsApp {
         let text = crate::pointing::close_parens(&ed.input.text).unwrap_or(ed.input.text);
         let today = self.today;
         let Some(date1904) = self.doc.as_ref().map(|d| d.date1904) else { return };
-        let mut input = parse_input(&text, date1904, duck_core::input::today());
+        let mut input = parse_typed(&text, date1904, duck_core::input::today());
         if let Input::Formula(f) = &mut input {
             match self.file_formula(f, ed.row, ed.col) {
                 Ok(x) => *f = x,
