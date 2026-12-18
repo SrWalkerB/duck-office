@@ -1,5 +1,12 @@
 # Novidades
 
+## 1.0.0-beta.3
+
+### Correções
+
+- **Linux**: o tema "Sistema" agora segue o modo claro ou escuro do GNOME (e de outros ambientes com o portal do desktop), também quando você troca com o programa aberto. Antes ficava sempre claro.
+- **Linux**: cores corretas em placas AMD no Wayland, onde a janela podia ser desenhada num formato de cor diferente do esperado.
+
 ## 1.0.0-beta.2
 
 ### Correções
