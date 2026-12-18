@@ -1,5 +1,5 @@
 duck-sheets 1
-versao=1.0.0-beta.2
-arquivo=windows-instalador|duck-sheets-1.0.0-beta.2-windows-x64-instalador.exe|7897099|be9c39a9ffa34519a2b0361c846ea61825bd8d5baa7a5e99c73db92b868c00d6
-arquivo=macos-app|duck-sheets-1.0.0-beta.2-macos-atualizacao.zip|13617984|4f6b67d68b28b98c4d96962ab4326ebd602b9f0daa512a7450caebb981811ebc
-arquivo=linux-appimage|duck-sheets-1.0.0-beta.2-linux-x64.AppImage|8772088|cba98ea60c24a792a6b91350c31be16662b8b8a4c7c0878d53673827804bf34a
+versao=1.0.0-beta.3
+arquivo=windows-instalador|duck-sheets-1.0.0-beta.3-windows-x64-instalador.exe|7898071|0f599300bda646f132c7232d0a4fb0eaa7b2d687e97d69531aa1b7ea175dafcf
+arquivo=macos-app|duck-sheets-1.0.0-beta.3-macos-atualizacao.zip|13617371|d3d5346eb75abc746eaafee7ce567c9d6ac217627a17b7ba947d2b03a55e1854
+arquivo=linux-appimage|duck-sheets-1.0.0-beta.3-linux-x64.AppImage|8780280|44333896ab5e586b9c1f7efad5c98d95bd72218b9cd326e11601de1845a6b8f6
