@@ -671,6 +671,7 @@ name = "duck-platform"
 version = "1.0.0-beta.2"
 dependencies = [
  "arboard",
+ "libc",
  "log",
  "raw-window-handle",
  "rfd",

@@ -532,9 +532,13 @@ impl Gfx {
             .ok_or(GfxError::UnsupportedSurface)?;
         // Formato não-sRGB: a mistura de alfa acontece em espaço sRGB, como em
         // navegadores e toolkits de UI (texto com o peso esperado).
+        // De 8 bits por canal: a ordem da lista varia (radv no Wayland começa
+        // por Rgba16Float, que mudaria as cores e o tamanho do pixel).
         let caps = surface.get_capabilities(&adapter);
-        if let Some(f) = caps.formats.iter().find(|f| !f.is_srgb()) {
-            config.format = *f;
+        let eight_bit = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
+        let format = eight_bit.into_iter().find(|f| caps.formats.contains(f));
+        if let Some(f) = format.or_else(|| caps.formats.iter().copied().find(|f| !f.is_srgb())) {
+            config.format = f;
         }
         config.present_mode = present_mode(vsync);
         config.desired_maximum_frame_latency = 1;

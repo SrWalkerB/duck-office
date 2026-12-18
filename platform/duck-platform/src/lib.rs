@@ -180,6 +180,8 @@ pub enum Cursor {
 mod clock;
 mod console;
 mod opened;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod scheme;
 
 pub use clock::{LocalTime, local_time};
 pub use console::attach_console;
@@ -215,9 +217,12 @@ impl Window {
     }
 
     /// Esquema em uso pela moldura: o do sistema, se a janela o segue.
-    /// `None` onde o sistema não informa (X11, alguns Wayland).
+    /// No Linux o do portal do desktop; `None` onde nada informa.
     pub fn color_scheme(&self) -> Option<ColorScheme> {
-        self.inner.theme().map(ColorScheme::from_winit)
+        let scheme = self.inner.theme().map(ColorScheme::from_winit);
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let scheme = scheme.or_else(scheme::read);
+        scheme
     }
 
     /// Pede um novo frame. Várias chamadas antes do frame viram uma só.
@@ -714,6 +719,8 @@ pub fn run<A: App>(config: WindowConfig, app: &mut A) -> Result<(), Error> {
     event_loop.listen_device_events(DeviceEvents::Never);
 
     opened::listen(event_loop.create_proxy());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    scheme::listen(event_loop.create_proxy());
 
     let mut runner = Runner {
         app,
@@ -791,6 +798,14 @@ impl<A: App> Runner<'_, A> {
 
 impl<A: App> ApplicationHandler<()> for Runner<'_, A> {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if let Some(scheme) = scheme::take() {
+            // A moldura que segue o sistema relê o esquema ao receber `None`.
+            if let Some(w) = self.window.as_ref().filter(|w| w.inner.theme().is_none()) {
+                w.inner.set_theme(None);
+            }
+            self.dispatch(event_loop, Event::SchemeChanged(scheme));
+        }
         self.dispatch(event_loop, Event::Wake);
         if self.window.is_some() {
             for path in opened::take() {

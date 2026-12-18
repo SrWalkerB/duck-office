@@ -87,7 +87,7 @@ Architecture: amd64
 Maintainer: duck-office <noreply@users.noreply.github.com>
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.35), libgcc-s1, libxkbcommon0, libxkbcommon-x11-0
-Recommends: libvulkan1, mesa-vulkan-drivers, xdg-desktop-portal
+Recommends: libvulkan1, mesa-vulkan-drivers, xdg-desktop-portal, zenity, dbus-bin
 Section: editors
 Priority: optional
 Homepage: https://github.com/SrWalkerB/duck-office
@@ -110,7 +110,7 @@ URL: https://github.com/SrWalkerB/duck-office
 BuildArch: x86_64
 AutoReqProv: no
 Requires: glibc >= 2.35, libgcc, libxkbcommon, libxkbcommon-x11
-Recommends: vulkan-loader, mesa-vulkan-drivers, xdg-desktop-portal
+Recommends: vulkan-loader, mesa-vulkan-drivers, xdg-desktop-portal, zenity, dbus-tools
 %global debug_package %{nil}
 %global __strip /bin/true
 %global _build_id_links none
